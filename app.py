@@ -1,54 +1,216 @@
-import os, sqlite3, datetime
+import os, sqlite3, datetime, secrets
 from flask import Flask, request, render_template, redirect, url_for, send_from_directory, flash
 from pathlib import Path
 from werkzeug.utils import secure_filename
 
-app=Flask(__name__)
-app.secret_key=os.environ.get("SECRET_KEY","change-this-before-deploy")
-ROOT=Path(__file__).parent
-UPLOADS=Path(os.environ.get("UPLOAD_FOLDER",ROOT/"uploads"))
-UPLOADS.mkdir(parents=True,exist_ok=True)
-DB=os.environ.get("DATABASE_PATH",str(ROOT/"events.db"))
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "change-this-before-deploy")
+
+ROOT = Path(__file__).parent
+UPLOADS = Path(os.environ.get("UPLOAD_FOLDER", ROOT / "uploads"))
+UPLOADS.mkdir(parents=True, exist_ok=True)
+DB = os.environ.get("DATABASE_PATH", str(ROOT / "events.db"))
 
 def connect():
-    c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    return c
+
 def init():
     with connect() as c:
-        c.execute("""CREATE TABLE IF NOT EXISTS events(
-        id INTEGER PRIMARY KEY,time TEXT,event TEXT,file TEXT,ip TEXT,browser TEXT)""")
-def log(event,file=""):
-    # Log connection IP, timestamp, browser/user-agent for transparent site analytics.
-    ip=request.remote_addr or "unknown"
-    browser=request.headers.get("User-Agent","unknown")[:220]
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS events(
+            id INTEGER PRIMARY KEY,
+            time TEXT,
+            event TEXT,
+            file TEXT,
+            ip TEXT,
+            browser TEXT
+        )
+        """)
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS shares(
+            token TEXT PRIMARY KEY,
+            filename TEXT
+        )
+        """)
+
+def log(event, file=""):
+    ip = request.remote_addr or "unknown"
+    browser = request.headers.get("User-Agent", "unknown")[:220]
+
     with connect() as c:
-        c.execute("INSERT INTO events(time,event,file,ip,browser) VALUES(?,?,?,?,?)",
-        (datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),event,file,ip,browser))
+        c.execute(
+            "INSERT INTO events(time,event,file,ip,browser) VALUES(?,?,?,?,?)",
+            (
+                datetime.datetime.now(datetime.timezone.utc).strftime(
+                    "%Y-%m-%d %H:%M:%S UTC"
+                ),
+                event,
+                file,
+                ip,
+                browser
+            )
+        )
+
 @app.route("/")
 def home():
     log("VISIT")
-    with connect() as c: events=c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 100").fetchall()
-    return render_template("index.html",files=sorted(p.name for p in UPLOADS.iterdir() if p.is_file()),events=events)
-@app.route("/upload",methods=["POST"])
+
+    with connect() as c:
+        events = c.execute(
+            "SELECT * FROM events ORDER BY id DESC LIMIT 100"
+        ).fetchall()
+
+    files = sorted(
+        p.name for p in UPLOADS.iterdir() if p.is_file()
+    )
+
+    return render_template(
+        "index.html",
+        files=files,
+        events=events
+    )
+
+@app.route("/upload", methods=["POST"])
 def upload():
-    f=request.files.get("file")
-    if not f or not f.filename: flash("فایلی انتخاب نشده."); return redirect("/")
-    name=secure_filename(f.filename)
-    if not name: flash("نام فایل معتبر نیست."); return redirect("/")
-    f.save(UPLOADS/name); log("UPLOAD",name); flash("فایل آپلود شد."); return redirect("/")
+    f = request.files.get("file")
+
+    if not f or not f.filename:
+        flash("فایلی انتخاب نشده.")
+        return redirect("/")
+
+    name = secure_filename(f.filename)
+
+    if not name:
+        flash("نام فایل معتبر نیست.")
+        return redirect("/")
+
+    f.save(UPLOADS / name)
+    log("UPLOAD", name)
+
+    token = secrets.token_urlsafe(16)
+
+    with connect() as c:
+        c.execute(
+            "INSERT INTO shares(token,filename) VALUES(?,?)",
+            (token, name)
+        )
+
+    share_link = url_for(
+        "share_file",
+        token=token,
+        _external=True
+    )
+
+    flash("لینک اشتراک فایل: " + share_link)
+
+    return redirect("/")
+
+@app.route("/share/<token>")
+def share_file(token):
+    with connect() as c:
+        item = c.execute(
+            "SELECT filename FROM shares WHERE token=?",
+            (token,)
+        ).fetchone()
+
+    if not item:
+        return "لینک معتبر نیست یا حذف شده.", 404
+
+    name = item["filename"]
+
+    if not (UPLOADS / name).exists():
+        return "فایل پیدا نشد.", 404
+
+    log("SHARE_VIEW", name)
+
+    return f"""
+    <!doctype html>
+    <html lang="fa" dir="rtl">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <body style="font-family:Tahoma;background:#101827;color:white;padding:40px">
+    <h2>فایل اشتراکی CyberWatch X</h2>
+    <p>این سایت زمان بازدید، IP اتصال و مشخصات مرورگر را برای ثبت رویدادهای امنیتی ذخیره می‌کند.</p>
+    <p>نام فایل: {name}</p>
+    <a style="color:#42e3b2" href="/share/{token}/download">دانلود فایل</a>
+    </body>
+    </html>
+    """
+
+@app.route("/share/<token>/download")
+def share_download(token):
+    with connect() as c:
+        item = c.execute(
+            "SELECT filename FROM shares WHERE token=?",
+            (token,)
+        ).fetchone()
+
+    if not item:
+        return "لینک معتبر نیست.", 404
+
+    name = item["filename"]
+
+    if not (UPLOADS / name).exists():
+        return "فایل پیدا نشد.", 404
+
+    log("SHARE_DOWNLOAD", name)
+
+    return send_from_directory(
+        UPLOADS,
+        name,
+        as_attachment=True
+    )
+
 @app.route("/download/<name>")
 def download(name):
-    name=secure_filename(name); p=UPLOADS/name
-    if not p.exists(): flash("فایل پیدا نشد."); return redirect("/")
-    log("DOWNLOAD",name); return send_from_directory(UPLOADS,name,as_attachment=True)
-@app.route("/delete/<name>",methods=["POST"])
+    name = secure_filename(name)
+    p = UPLOADS / name
+
+    if not p.exists():
+        flash("فایل پیدا نشد.")
+        return redirect("/")
+
+    log("DOWNLOAD", name)
+
+    return send_from_directory(
+        UPLOADS,
+        name,
+        as_attachment=True
+    )
+
+@app.route("/delete/<name>", methods=["POST"])
 def delete(name):
-    name=secure_filename(name); p=UPLOADS/name
-    if p.exists(): p.unlink(); log("DELETE",name); flash("فایل حذف شد.")
+    name = secure_filename(name)
+    p = UPLOADS / name
+
+    if p.exists():
+        p.unlink()
+
+        with connect() as c:
+            c.execute(
+                "DELETE FROM shares WHERE filename=?",
+                (name,)
+            )
+
+        log("DELETE", name)
+        flash("فایل حذف شد.")
+
     return redirect("/")
-@app.route("/clear",methods=["POST"])
+
+@app.route("/clear", methods=["POST"])
 def clear():
-    with connect() as c: c.execute("DELETE FROM events")
-    flash("لاگ‌ها پاک شدند."); return redirect("/")
+    with connect() as c:
+        c.execute("DELETE FROM events")
+
+    flash("لاگ‌ها پاک شدند.")
+    return redirect("/")
+
 init()
-if __name__=="__main__":
-    app.run(host="0.0.0.0",port=int(os.environ.get("PORT",5000)))
+
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000))
+    )
