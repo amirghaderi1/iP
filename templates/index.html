@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CyberWatch X | Control Center</title>
+<title>CyberWatch | Control Center</title>
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap');
@@ -14,9 +14,10 @@
     --panel: #0b1220;
     --green: #00ff9c;
     --cyan: #00e5ff;
+    --red: #ff3155;
     --text: #e0f7ef;
     --muted: #8299a8;
-    --border: rgba(0,255,156,.2);
+    --border: rgba(0,255,156,.22);
 }
 
 * {
@@ -43,6 +44,7 @@ body::before {
         linear-gradient(90deg, rgba(0,255,156,.025) 1px, transparent 1px);
     background-size: 35px 35px;
     pointer-events: none;
+    z-index: -1;
 }
 
 .container {
@@ -59,7 +61,7 @@ header {
     flex-wrap: wrap;
     padding: 25px;
     border: 1px solid var(--border);
-    background: rgba(11,18,32,.85);
+    background: rgba(11,18,32,.9);
     border-radius: 18px;
     box-shadow: 0 0 30px rgba(0,255,156,.06);
 }
@@ -228,11 +230,139 @@ tbody tr:hover {
     overflow-wrap: anywhere;
 }
 
+/* CYBER GLOBE MONITOR */
+
+.globe-monitor {
+    margin-top: 25px;
+    background:
+        radial-gradient(circle at center, #10232d, #05080f 75%);
+    border: 1px solid rgba(0,255,156,.35);
+    border-radius: 20px;
+    padding: 25px;
+    text-align: center;
+    box-shadow: 0 0 30px rgba(0,255,156,.08);
+    overflow: hidden;
+}
+
+.globe-title {
+    color: var(--green);
+    font-weight: 800;
+    letter-spacing: 3px;
+    font-size: 18px;
+    text-shadow: 0 0 12px rgba(0,255,156,.4);
+}
+
+.globe-subtitle {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.globe {
+    width: 270px;
+    height: 270px;
+    max-width: 75vw;
+    max-height: 75vw;
+    border-radius: 50%;
+    margin: 28px auto;
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 30% 30%, #1b6270, #071522 75%);
+    box-shadow:
+        inset -30px -15px 45px #02060c,
+        inset 10px 10px 25px rgba(0,255,156,.15),
+        0 0 30px rgba(0,255,156,.25);
+    border: 1px solid var(--green);
+}
+
+.globe-map {
+    width: 200%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    background-image: url("https://upload.wikimedia.org/wikipedia/commons/8/80/World_map_-_low_resolution.svg");
+    background-size: 50% 100%;
+    background-repeat: repeat-x;
+    filter: invert(55%) sepia(95%) saturate(650%)
+            hue-rotate(95deg) brightness(85%);
+    opacity: .8;
+    animation: earthRotate 30s linear infinite;
+}
+
+.globe::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(
+        90deg,
+        transparent 40%,
+        rgba(0,0,0,.4) 100%
+    );
+    pointer-events: none;
+}
+
+@keyframes earthRotate {
+    from { transform: translateX(0); }
+    to { transform: translateX(50%); }
+}
+
+.location-pin {
+    position: absolute;
+    top: 34%;
+    left: 53%;
+    width: 12px;
+    height: 12px;
+    background: var(--red);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--red), 0 0 30px var(--red);
+    z-index: 3;
+}
+
+.location-pin::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border: 1px solid var(--red);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    from { transform: scale(.5); opacity: 1; }
+    to { transform: scale(2.5); opacity: 0; }
+}
+
+.location-label {
+    color: var(--green);
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.globe-coordinates {
+    color: var(--cyan);
+    font-family: monospace;
+    font-size: 12px;
+    margin-top: 12px;
+}
+
+.signature {
+    text-align: center;
+    color: var(--green);
+    margin-top: 40px;
+    padding: 20px;
+    font-size: 20px;
+    letter-spacing: 5px;
+    text-shadow: 0 0 12px var(--green);
+}
+
 footer {
     text-align: center;
     color: #4b6877;
     font-size: 12px;
-    margin: 35px 0 10px;
+    margin: 25px 0 10px;
 }
 
 @media(max-width:750px) {
@@ -269,10 +399,12 @@ footer {
         <small>STORED FILES / فایل‌ها</small>
         <strong>{{ files|length }}</strong>
     </div>
+
     <div class="stat">
         <small>EVENT LOGS / رویدادها</small>
         <strong>{{ events|length }}</strong>
     </div>
+
     <div class="stat">
         <small>SECURITY STATUS / وضعیت</small>
         <strong style="font-size:20px">ACTIVE</strong>
@@ -297,9 +429,14 @@ footer {
     {% for file in files %}
     <div class="file">
         <span class="filename">📁 {{ file }}</span>
+
         <div class="actions">
-            <a class="btn" href="{{ url_for('download', name=file) }}">DOWNLOAD</a>
-            <form action="{{ url_for('delete', name=file) }}" method="POST"
+            <a class="btn" href="{{ url_for('download', name=file) }}">
+                DOWNLOAD
+            </a>
+
+            <form action="{{ url_for('delete', name=file) }}"
+                  method="POST"
                   onsubmit="return confirm('حذف این فایل؟')">
                 <button class="delete" type="submit">DELETE</button>
             </form>
@@ -347,12 +484,35 @@ footer {
     </table>
     </div>
 
-    <form action="/clear" method="POST"
+    <form action="/clear"
+          method="POST"
           onsubmit="return confirm('تمام لاگ‌ها پاک شوند؟')"
           style="margin-top:20px">
         <button class="delete" type="submit">CLEAR LOGS</button>
     </form>
 </section>
+
+<section class="globe-monitor">
+    <div class="globe-title">GLOBAL MONITOR // LIVE</div>
+    <div class="globe-subtitle">CYBERWATCH X GLOBAL SYSTEM</div>
+
+    <div class="globe">
+        <div class="globe-map"></div>
+        <div class="location-pin"></div>
+    </div>
+
+    <div class="location-label">
+        ● GERMANY // ONLINE
+    </div>
+
+    <div class="globe-coordinates">
+        CENTRAL EUROPE // GERMANY
+    </div>
+</section>
+
+<div class="signature">
+    ⚡ AmirGH ⚡
+</div>
 
 <footer>
     CYBERWATCH X // CONTROL CENTER // SECURE FILE SYSTEM
@@ -361,3 +521,4 @@ footer {
 </div>
 </body>
 </html>
+
