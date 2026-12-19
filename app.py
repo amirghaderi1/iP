@@ -132,7 +132,6 @@ def share_file(token):
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <body style="font-family:Tahoma;background:#101827;color:white;padding:40px">
     <h2>فایل اشتراکی CyberWatch X</h2>
-    <p>این سایت زمان بازدید، IP اتصال و مشخصات مرورگر را برای ثبت رویدادهای امنیتی ذخیره می‌کند.</p>
     <p>نام فایل: {name}</p>
     <a style="color:#42e3b2" href="/share/{token}/download">دانلود فایل</a>
     </body>
