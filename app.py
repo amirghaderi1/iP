@@ -131,7 +131,7 @@ def share_file(token):
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <body style="font-family:Tahoma;background:#101827;color:white;padding:40px">
-    <h2>فایل اشتراکی CyberWatch X</h2>
+    <h2>Easy Download</h2>
     <p>نام فایل: {name}</p>
     <a style="color:#42e3b2" href="/share/{token}/download">دانلود فایل</a>
     </body>
