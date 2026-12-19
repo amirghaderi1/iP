@@ -1,1 +1,363 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CyberWatch X Online</title><link rel="stylesheet" href="/static/style.css"></head><body><header><small>PERSONAL SECURITY LAB</small><h1>CyberWatch <b>X</b></h1><p>داشبورد مدیریت فایل و گزارش بازدید</p><div class="notice">اطلاعیه حریم خصوصی: این سایت زمان بازدید، IP اتصال و مشخصات مرورگر را برای ثبت رویدادهای امنیتی ذخیره می‌کند.</div></header><main><div class="stats"><article><small>فایل‌ها</small><h2>{{files|length}}</h2></article><article><small>رویدادهای ثبت‌شده</small><h2>{{events|length}}</h2></article><article><small>بازدیدها</small><h2 class="green">{{events|selectattr("event","equalto","VISIT")|list|length}}</h2></article></div><section><h3>⬆ آپلود فایل</h3><form action="/upload" method="post" enctype="multipart/form-data"><input type="file" name="file" required><button>آپلود فایل</button></form></section><section><h3>▣ فایل‌ها</h3>{% for f in files %}<div class="file"><span>{{f}}</span><a href="/download/{{f}}">دانلود</a><form action="/delete/{{f}}" method="post"><button class="del">حذف</button></form></div>{% else %}<p class="empty">فایلی نیست.</p>{% endfor %}</section><section><h3>◉ لاگ بازدیدها و رویدادها <small>آخرین ۱۰۰ مورد</small></h3><div class="table"><table><tr><th>زمان UTC</th><th>رویداد</th><th>فایل</th><th>IP اتصال</th><th>مرورگر</th></tr>{% for e in events %}<tr><td>{{e.time}}</td><td>{{e.event}}</td><td>{{e.file}}</td><td>{{e.ip}}</td><td>{{e.browser}}</td></tr>{% else %}<tr><td colspan="5">رویدادی ثبت نشده.</td></tr>{% endfor %}</table></div><form action="/clear" method="post"><button class="del">پاک‌کردن لاگ‌ها</button></form></section>{% with ms=get_flashed_messages() %}{% for m in ms %}<p class="flash">{{m}}</p>{% endfor %}{% endwith %}<footer>CyberWatch X · Online dashboard</footer></main></body></html>
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberWatch X | Control Center</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap');
+
+:root {
+    --bg: #05080f;
+    --panel: #0b1220;
+    --green: #00ff9c;
+    --cyan: #00e5ff;
+    --text: #e0f7ef;
+    --muted: #8299a8;
+    --border: rgba(0,255,156,.2);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background:
+        radial-gradient(circle at 20% 0%, #10242b 0, transparent 35%),
+        radial-gradient(circle at 90% 50%, #11172c 0, transparent 35%),
+        var(--bg);
+    color: var(--text);
+    font-family: 'Vazirmatn', sans-serif;
+    min-height: 100vh;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(0,255,156,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,156,.025) 1px, transparent 1px);
+    background-size: 35px 35px;
+    pointer-events: none;
+}
+
+.container {
+    max-width: 1200px;
+    margin: auto;
+    padding: 30px 20px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 25px;
+    border: 1px solid var(--border);
+    background: rgba(11,18,32,.85);
+    border-radius: 18px;
+    box-shadow: 0 0 30px rgba(0,255,156,.06);
+}
+
+.logo {
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--green);
+    text-shadow: 0 0 15px rgba(0,255,156,.5);
+}
+
+.subtitle {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.status {
+    color: var(--green);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 8px 14px;
+    font-size: 12px;
+}
+
+.status::before {
+    content: "● ";
+    animation: blink 1.5s infinite;
+}
+
+@keyframes blink {
+    50% { opacity: .2; }
+}
+
+h2 {
+    font-size: 18px;
+    margin-top: 0;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin: 25px 0;
+}
+
+.stat, .panel {
+    background: rgba(11,18,32,.92);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+}
+
+.stat {
+    transition: .25s;
+}
+
+.stat:hover {
+    transform: translateY(-4px);
+    border-color: var(--green);
+    box-shadow: 0 0 20px rgba(0,255,156,.1);
+}
+
+.stat small {
+    color: var(--muted);
+}
+
+.stat strong {
+    display: block;
+    font-size: 28px;
+    color: var(--green);
+    margin-top: 10px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+input[type=file] {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    background: #070d18;
+    color: var(--muted);
+    border: 1px dashed var(--green);
+    border-radius: 12px;
+    margin: 20px 0;
+}
+
+button, .btn {
+    background: linear-gradient(90deg, #00ff9c, #00d9ff);
+    color: #04110d;
+    border: none;
+    padding: 11px 20px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: .2s;
+}
+
+button:hover, .btn:hover {
+    box-shadow: 0 0 20px rgba(0,255,156,.35);
+    transform: scale(1.03);
+}
+
+.file {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px;
+    background: #070d18;
+    border: 1px solid #182a39;
+    border-radius: 10px;
+    margin: 12px 0;
+}
+
+.filename {
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.delete {
+    background: #30121a;
+    color: #ff6078;
+    border: 1px solid #682332;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+th {
+    color: var(--green);
+    text-align: right;
+}
+
+td, th {
+    padding: 13px 8px;
+    border-bottom: 1px solid #1b2938;
+    overflow-wrap: anywhere;
+}
+
+tbody tr:hover {
+    background: rgba(0,255,156,.04);
+}
+
+.flash {
+    padding: 14px;
+    background: #10251c;
+    border: 1px solid var(--green);
+    border-radius: 10px;
+    margin: 15px 0;
+    overflow-wrap: anywhere;
+}
+
+footer {
+    text-align: center;
+    color: #4b6877;
+    font-size: 12px;
+    margin: 35px 0 10px;
+}
+
+@media(max-width:750px) {
+    .stats { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; }
+    .container { padding: 15px 10px; }
+    header { padding: 18px; }
+    table { font-size: 10px; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <div>
+        <div class="logo">⚡ CYBERWATCH X</div>
+        <div class="subtitle">SECURE FILE CONTROL SYSTEM // v2.0</div>
+    </div>
+    <div class="status">SYSTEM ONLINE</div>
+</header>
+
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+    {% for message in messages %}
+        <div class="flash">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+{% endwith %}
+
+<div class="stats">
+    <div class="stat">
+        <small>STORED FILES / فایل‌ها</small>
+        <strong>{{ files|length }}</strong>
+    </div>
+    <div class="stat">
+        <small>EVENT LOGS / رویدادها</small>
+        <strong>{{ events|length }}</strong>
+    </div>
+    <div class="stat">
+        <small>SECURITY STATUS / وضعیت</small>
+        <strong style="font-size:20px">ACTIVE</strong>
+    </div>
+</div>
+
+<div class="grid">
+
+<section class="panel">
+    <h2>⬆ FILE UPLOAD // آپلود فایل</h2>
+    <p class="subtitle">فایل موردنظر را انتخاب و به سیستم اضافه کن.</p>
+
+    <form action="/upload" method="POST" enctype="multipart/form-data">
+        <input type="file" name="file" required>
+        <button type="submit">UPLOAD FILE ⚡</button>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>▣ FILE STORAGE // مدیریت فایل‌ها</h2>
+
+    {% for file in files %}
+    <div class="file">
+        <span class="filename">📁 {{ file }}</span>
+        <div class="actions">
+            <a class="btn" href="{{ url_for('download', name=file) }}">DOWNLOAD</a>
+            <form action="{{ url_for('delete', name=file) }}" method="POST"
+                  onsubmit="return confirm('حذف این فایل؟')">
+                <button class="delete" type="submit">DELETE</button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <p class="subtitle">هنوز فایلی آپلود نشده است.</p>
+    {% endfor %}
+</section>
+
+</div>
+
+<section class="panel" style="margin-top:20px">
+    <h2>⌘ SYSTEM EVENT LOGS // گزارش رویدادها</h2>
+
+    <div style="overflow-x:auto">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>TIME</th>
+                <th>EVENT</th>
+                <th>FILE</th>
+                <th>IP</th>
+                <th>BROWSER</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        {% for event in events %}
+            <tr>
+                <td>{{ event['id'] }}</td>
+                <td>{{ event['time'] }}</td>
+                <td style="color:var(--green)">{{ event['event'] }}</td>
+                <td>{{ event['file'] }}</td>
+                <td>{{ event['ip'] }}</td>
+                <td>{{ event['browser'] }}</td>
+            </tr>
+        {% else %}
+            <tr>
+                <td colspan="6">No events recorded.</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    <form action="/clear" method="POST"
+          onsubmit="return confirm('تمام لاگ‌ها پاک شوند؟')"
+          style="margin-top:20px">
+        <button class="delete" type="submit">CLEAR LOGS</button>
+    </form>
+</section>
+
+<footer>
+    CYBERWATCH X // CONTROL CENTER // SECURE FILE SYSTEM
+</footer>
+
+</div>
+</body>
+</html>
